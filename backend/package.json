@@ -1,0 +1,37 @@
+{
+  "name": "webvehicles-supabase",
+  "version": "1.1.0",
+  "description": "API REST para gerenciamento de vendas de veículos adaptada para PostgreSQL (Supabase)",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "start": "node ./app.js",
+    "dev": "nodemon ./app.js",
+    "seed": "node ./src/seed.js"
+  },
+  "keywords": [
+    "vehicles",
+    "express",
+    "sequelize",
+    "postgresql",
+    "supabase",
+    "jwt",
+    "multer"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
