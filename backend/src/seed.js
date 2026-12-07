@@ -8,6 +8,9 @@ dotenv.config();
 
 async function seed() {
   await db.authenticate();
+  if (dbSchema !== "public") {
+    await db.createSchema(dbSchema).catch(() => {});
+  }
   await db.sync();
 
   // Garante colunas atualizadas caso a tabela já exista

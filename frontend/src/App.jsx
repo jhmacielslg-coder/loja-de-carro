@@ -74,6 +74,8 @@ function StorefrontApp() {
   }
 
   useEffect(() => {
+    const fullBrand = [storeConfig.brandName, storeConfig.brandHighlight].filter(Boolean).join(" ");
+    document.title = storeConfig.tagline ? `${fullBrand} — ${storeConfig.tagline}` : fullBrand;
     fetchVehicles();
   }, []);
 
