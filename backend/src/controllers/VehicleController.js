@@ -2,6 +2,7 @@ import Vehicle from "../models/Vehicle.js";
 import Store from "../models/Store.js";
 import getToken from "../utils/jwt/get-token.js";
 import getStoreByToken from "../utils/jwt/get-store-by-token.js";
+import { deleteStoredImage, persistUploadedImage } from "../utils/storage.js";
 import { Op } from "sequelize";
 
 const storeInclude = [
@@ -90,6 +91,10 @@ class VehicleController {
         }
       }
 
+      const savedImages = await Promise.all(
+        images.map((file) => persistUploadedImage(file, "vehicles"))
+      );
+
       const newVehicle = await Vehicle.create({
         name,
         type,
@@ -110,11 +115,11 @@ class VehicleController {
         startingSystem: startingSystem || null,
         cargoCapacity: toOptionalInt(cargoCapacity),
         numAxles: toOptionalInt(numAxles),
-        image1: images[0]?.filename || null,
-        image2: images[1]?.filename || null,
-        image3: images[2]?.filename || null,
-        image4: images[3]?.filename || null,
-        image5: images[4]?.filename || null,
+        image1: savedImages[0] || null,
+        image2: savedImages[1] || null,
+        image3: savedImages[2] || null,
+        image4: savedImages[3] || null,
+        image5: savedImages[4] || null,
         storeId: store.id,
       });
 
@@ -246,6 +251,13 @@ class VehicleController {
       if (!price) return sendError(res, "O preço é obrigatório!");
 
       const images = req.files || [];
+      const previousImages = [
+        vehicle.image1,
+        vehicle.image2,
+        vehicle.image3,
+        vehicle.image4,
+        vehicle.image5,
+      ].filter(Boolean);
       let finalImages;
 
       if (req.body.keptImages !== undefined) {
@@ -257,23 +269,28 @@ class VehicleController {
           return sendError(res, "Lista de imagens mantidas inválida.");
         }
 
-        const existingSet = new Set(
-          [vehicle.image1, vehicle.image2, vehicle.image3, vehicle.image4, vehicle.image5].filter(Boolean)
-        );
+        const existingSet = new Set(previousImages);
         const kept = parsedKept.filter((name) => typeof name === "string" && existingSet.has(name));
-        finalImages = [...kept, ...images.map((f) => f.filename)];
 
-        if (finalImages.length < 1 || finalImages.length > 5) {
+        if (kept.length + images.length < 1 || kept.length + images.length > 5) {
           return sendError(res, "Mantenha ou envie de 1 a 5 imagens para o veículo!");
         }
+
+        const uploadedImages = await Promise.all(
+          images.map((file) => persistUploadedImage(file, "vehicles"))
+        );
+        finalImages = [...kept, ...uploadedImages];
       } else {
         if (images.length > 5) {
           return sendError(res, "Envie no máximo 5 imagens para o veículo!");
         }
-        const hasNewImages = images.length > 0;
-        finalImages = hasNewImages
-          ? images.map((f) => f.filename)
-          : [vehicle.image1, vehicle.image2, vehicle.image3, vehicle.image4, vehicle.image5];
+        if (images.length > 0) {
+          finalImages = await Promise.all(
+            images.map((file) => persistUploadedImage(file, "vehicles"))
+          );
+        } else {
+          finalImages = [vehicle.image1, vehicle.image2, vehicle.image3, vehicle.image4, vehicle.image5];
+        }
       }
 
       await Vehicle.update(
@@ -307,6 +324,9 @@ class VehicleController {
         }
       );
 
+      const removedImages = previousImages.filter((img) => !finalImages.includes(img));
+      await cleanupUnusedImages(removedImages);
+
       const updated = await Vehicle.findByPk(vehicle.id, { include: storeInclude });
       return res.status(200).json(updated);
     } catch (error) {
@@ -332,14 +352,45 @@ class VehicleController {
         return res.status(404).json({ message: "Veículo não encontrado!" });
       }
 
+      const vehicleImages = [
+        vehicle.image1,
+        vehicle.image2,
+        vehicle.image3,
+        vehicle.image4,
+        vehicle.image5,
+      ].filter(Boolean);
+
       await Vehicle.destroy({
         where: { id: vehicle.id, storeId: store.id },
       });
+
+      await cleanupUnusedImages(vehicleImages);
 
       return res.status(200).json({ message: "Veículo excluído!" });
     } catch (error) {
       console.error("Erro ao deletar veículo:", error);
       return res.status(500).json({ message: "Erro interno do servidor" });
+    }
+  }
+}
+
+async function cleanupUnusedImages(imageValues) {
+  for (const img of imageValues) {
+    if (!img) continue;
+    const stillUsed = await Vehicle.findOne({
+      where: {
+        [Op.or]: [
+          { image1: img },
+          { image2: img },
+          { image3: img },
+          { image4: img },
+          { image5: img },
+        ],
+      },
+      attributes: ["id"],
+    });
+    if (!stillUsed) {
+      await deleteStoredImage(img);
     }
   }
 }

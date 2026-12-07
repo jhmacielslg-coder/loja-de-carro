@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import createUserToken from "../utils/jwt/create-user-token.js";
 import getToken from "../utils/jwt/get-token.js";
 import getStoreByToken from "../utils/jwt/get-store-by-token.js";
+import { deleteStoredImage, persistUploadedImage } from "../utils/storage.js";
 import Vehicle from "../models/Vehicle.js";
 
 function sanitizeStore(store) {
@@ -154,7 +155,7 @@ class StoreController {
         neighborhood,
         city,
         state,
-        image1: req.file ? req.file.filename : store.image1,
+        image1: store.image1,
       };
 
       if (accentColor !== undefined) {
@@ -208,9 +209,17 @@ class StoreController {
         updateFields.password = await hashPassword(password);
       }
 
+      if (req.file) {
+        updateFields.image1 = await persistUploadedImage(req.file, "stores");
+      }
+
       await Store.update(updateFields, {
         where: { id: store.id },
       });
+
+      if (req.file && store.image1 && store.image1 !== updateFields.image1) {
+        await deleteStoredImage(store.image1);
+      }
 
       const updated = await Store.findByPk(store.id, { attributes: { exclude: ["password"] } });
       return res.status(200).json(updated);

@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
 import db, { dbSchema } from "./src/db.js";
+import { getStorageBucket, isSupabaseStorageEnabled } from "./src/utils/storage.js";
 import clientRoutes from "./src/routes/ClientRoutes.js";
 import storeRoutes from "./src/routes/StoreRoutes.js";
 import vehicleRoutes from "./src/routes/VehicleRoutes.js";
@@ -74,7 +75,10 @@ async function startServer() {
   }
 
   app.listen(PORT, () => {
-    console.log(`Servidor iniciado na porta ${PORT}`);
+    const storageMode = isSupabaseStorageEnabled()
+      ? `Supabase Storage (bucket: ${getStorageBucket()})`
+      : "Disco local (public/images)";
+    console.log(`Servidor iniciado na porta ${PORT} | Imagens: ${storageMode}`);
   });
 }
 
